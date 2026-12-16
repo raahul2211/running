@@ -47,6 +47,8 @@ function computeTid(src){
     const tp=tripAt(l.date);if(tp&&tp.tz)c.push([7,`${tp.c} is ${tp.tz} hours ahead of Philly. Back on Market St it was still yesterday.`]);
     const p=placeOf(l);if(p){pc[p.id]=(pc[p.id]||0)+1;const k=pc[p.id];if(k===1&&!String(p.id).startsWith('new:'))c.push([6,`First run at ${p.n}. New pin on the map.`]);else if([5,10,25,50,100].includes(k))c.push([6,`Run number ${k} at ${p.n}. That's a regular.`])}
     if(l.truffle){tr++;c.push([6,`Truffle's ${ord(tr)} run of the season. Head of motivation, on duty.`])}
+    if(l.fade!=null&&+l.mi>=10)c.push([+l.fade<5?7:5,+l.fade<5?`Heart rate and pace stayed together: ${l.fade}% drift over ${l.mi} mi. That's a durable engine.`:`${l.fade}% drift in the second half. Slower start or earlier fuel next long run.`]);
+    if(heatAdj(l)>.02&&pa)c.push([7,`Hot one: ${l.wx.t}°F with a ${l.wx.dp}°F dew point. That ${pace(pa)}/mi was worth about ${pace(pa/(1+heatAdj(l)))}/mi in cool air.`]);
     if(+l.elev>=300&&+l.elev>topEl)c.push([5,`${Math.round(+l.elev)} ft of climbing, ${(+l.elev/5280*100).toFixed(1)}% of the way to a Mile High.`]);
     const top=c.sort((a,b)=>b[0]-a[0])[0];
     if(top)out[l.id]=top[1];
@@ -131,7 +133,9 @@ function fromGPX(text){
   const step=Math.max(1,Math.floor(P.length/300)),poly=encPoly(P.filter((_,i)=>i%step===0||i===P.length-1).map(p=>[p.la,p.lg]));
   const name=(doc.getElementsByTagName('name')[0]||{}).textContent||'';
   const date=t0?iso(new Date(t0.t)):TISO;
-  return[{date,mi:+(d/MI).toFixed(2),sec,hr:hrs.length?Math.round(hrs.reduce((a,b)=>a+b,0)/hrs.length):null,elev:Math.round(el*3.28084),poly,lat:+P[0].la.toFixed(4),lng:+P[0].lg.toFixed(4),note:name.slice(0,80),rpe:rpeFrom(name),src:'gpx',_t:name}];
+  let shape=null;try{const cum=[0];for(let i=1;i<P.length;i++)cum.push(cum[i-1]+hav(P[i-1].la,P[i-1].lg,P[i].la,P[i].lg));const o=P[0],kx=111320*Math.cos(o.la*Math.PI/180),stp=Math.max(1,d/119);let nx=0,last=null;shape=[];
+    P.forEach((p,i)=>{if(cum[i]>=nx){let pc=null;if(last!=null&&p.t&&P[last].t&&cum[i]>cum[last])pc=Math.round(((p.t-P[last].t)/1000)/((cum[i]-cum[last])/MI));if(pc&&(pc<180||pc>1800))pc=null;shape.push([Math.round((p.lg-o.lg)*kx),Math.round((p.la-o.la)*110540),pc]);last=i;nx+=stp}});if(shape.length<10)shape=null}catch(e){shape=null}
+  return[{date,mi:+(d/MI).toFixed(2),sec,hr:hrs.length?Math.round(hrs.reduce((a,b)=>a+b,0)/hrs.length):null,elev:Math.round(el*3.28084),poly,shape,lat:+P[0].la.toFixed(4),lng:+P[0].lg.toFixed(4),note:name.slice(0,80),rpe:rpeFrom(name),src:'gpx',_t:name}];
 }
 async function importFiles(files){
   const msg=$('impmsg'),from=$('impfrom').value,units=$('impunits')?$('impunits').value:'mi';let got=[],bad=[];
@@ -147,7 +151,7 @@ async function importFiles(files){
   for(const a of got){
     const k=kindFrom(a._t,a.date,a.mi);delete a._t;
     const ex=OWN.concat(batch).find(l=>l.date===a.date&&RUNK.includes(l.k)&&Math.abs((+l.mi||0)-a.mi)<.35);
-    if(ex){const o={...ex};for(const key of ['sec','hr','elev','poly','lat','lng','stravaId'])if(o[key]==null&&a[key]!=null)o[key]=a[key];if(o.rpe==null&&a.rpe)o.rpe=a.rpe;if(JSON.stringify(o)!==JSON.stringify(ex)){if(batch.includes(ex))Object.assign(ex,o);else batch.push(o);merged++}continue}
+    if(ex){const o={...ex};for(const key of ['sec','hr','elev','poly','shape','lat','lng','stravaId'])if(o[key]==null&&a[key]!=null)o[key]=a[key];if(o.rpe==null&&a.rpe)o.rpe=a.rpe;if(JSON.stringify(o)!==JSON.stringify(ex)){if(batch.includes(ex))Object.assign(ex,o);else batch.push(o);merged++}continue}
     batch.push({...a,k,id:'i'+hsh(a.date+a.mi+(a.sec||'')+a.src).toString(36)});add++;
   }
   if(batch.length)await putMany(batch);
@@ -189,16 +193,17 @@ async function putLog(o){
 async function putMany(arr){const t=Date.now();arr.forEach((o,i)=>{o.id=o.id||('r'+t.toString(36)+i);o.at=o.at||t+i;OWN=OWN.filter(l=>l.id!==o.id).concat(o)});saveLocal();render();if(db){for(const o of arr){try{await db.doc('runs/'+o.id).set(o)}catch(e){}}}}
 async function delLog(id){OWN=OWN.filter(l=>l.id!==id);saveLocal();render();if(db){try{await db.doc('runs/'+id).delete()}catch(err){toast('Couldn\'t delete from the cloud.')}}}
 async function saveS(msg){saveLocal();render();if(msg)toast(msg);if(db){try{await db.doc('config/settings').set(S)}catch(err){toast('Saved on this device only.')}}}
-function fillSettings(){$('sStart').value=S.start;$('sRace').value=S.race;$('sName').value=S.raceName;$('sPR').value=S.pr||'';$('sAT').value=S.anchorT;$('sAD').value=S.anchorD;$('sPeak').value=S.peak||''}
+function fillSettings(){$('sStart').value=S.start;$('sRace').value=S.race;$('sName').value=S.raceName;$('sPR').value=S.pr||'';$('sAT').value=S.anchorT;$('sAD').value=S.anchorD;$('sPeak').value=S.peak||'';$('sMaxHR').value=S.maxhr||''}
 $('sf').addEventListener('submit',e=>{
   e.preventDefault();
-  const pr=$('sPR').value.trim(),at=$('sAT').value.trim(),pk=$('sPeak').value.trim();
+  const pr=$('sPR').value.trim(),at=$('sAT').value.trim(),pk=$('sPeak').value.trim(),mh=$('sMaxHR').value.trim();
+  if(mh&&!(+mh>=150&&+mh<=225)){toast('Max heart rate between 150 and 225, or leave blank.');return}
   if(pr&&!(ptime(pr)>7200)){toast('PR should look like 3:42:00.');return}
   if(!(ptime(at)>600)){toast('5K should look like 30:33.');return}
   if(pk&&!(+pk>=30&&+pk<=80)){toast('Peak miles between 30 and 80, or leave blank.');return}
   const st=$('sStart').value,rc=$('sRace').value;
   if(!st||!rc||(pd(rc)-pd(st))/6048e5<18){toast('Leave at least 18 weeks between start and race.');return}
-  S={...S,start:st,race:rc,raceName:$('sName').value.trim()||'Marathon',pr,anchorT:at,anchorD:$('sAD').value||S.anchorD,peak:pk};
+  S={...S,start:st,race:rc,raceName:$('sName').value.trim()||'Marathon',pr,anchorT:at,anchorD:$('sAD').value||S.anchorD,peak:pk,maxhr:mh};
   selW=null;saveS('Settings saved.');
 });
 

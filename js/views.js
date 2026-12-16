@@ -112,8 +112,8 @@ function logBox(l,s,P){
   const pc=+l.mi&&+l.sec?+l.sec/+l.mi:null;let verdict='';
   if((l.k==='easy'||l.k==='long')&&pc)verdict=pc<P.E[0]-5?'Faster than easy. Slow it down next time, that\'s where burnout starts.':'In the easy zone.';
   if(+l.wp&&s&&s.pk&&s.pk!=='E'){const t={M:PL.L.MP,T:P.T,I:P.I,TEN:P.TEN}[s.pk];if(t){const df=+l.wp-t;verdict=Math.abs(df)<=8?'Work pace on target.':df<0?`Work pace ${Math.round(-df)} sec/mi fast.`:`Work pace ${Math.round(df)} sec/mi slow.`}}
-  if(!+l.rpe)verdict+=(verdict?' ':'')+'Add an effort score so the coach can grade it.';
-  return`<div class="logged"><div><div class="nums">${+l.mi?`<div><b>${esc(l.mi)}</b><span>miles</span></div>`:''}${+l.sec?`<div><b>${ttime(+l.sec)}</b><span>time</span></div>`:''}${pc?`<div><b>${pace(pc)}</b><span>avg /mi</span></div>`:''}${+l.wp?`<div><b>${pace(+l.wp)}</b><span>work /mi</span></div>`:''}${+l.hr?`<div><b>${esc(l.hr)}</b><span>avg HR</span></div>`:''}${+l.rpe?`<div><b>${esc(l.rpe)}</b><span>effort</span></div>`:''}</div>${verdict?`<p>${esc(verdict)}</p>`:''}${l.pain?'<p style="color:var(--red)">Pain flagged.</p>':''}${l.note?`<p class="mu">${esc(l.note)}</p>`:''}<button class="btn ghost" data-edit="${esc(l.id)}" style="min-height:36px;padding:4px 12px;margin-top:8px">Edit</button></div>${l.poly?routeSVG(l.poly,'rt'):''}</div>`;
+  if(!effort(l))verdict+=(verdict?' ':'')+'Add an effort score so the coach can grade it.';
+  return`<div class="logged"><div><div class="nums">${+l.mi?`<div><b>${esc(l.mi)}</b><span>miles</span></div>`:''}${+l.sec?`<div><b>${ttime(+l.sec)}</b><span>time</span></div>`:''}${pc?`<div><b>${pace(pc)}</b><span>avg /mi</span></div>`:''}${+l.wp?`<div><b>${pace(+l.wp)}</b><span>work /mi</span></div>`:''}${+l.hr?`<div><b>${esc(l.hr)}</b><span>avg HR</span></div>`:''}${effortTxt(l)?`<div><b>${esc(effortTxt(l))}</b><span>effort${+l.rpe?'':' (from HR)'}</span></div>`:''}</div>${verdict?`<p>${esc(verdict)}</p>`:''}${l.pain?'<p style="color:var(--red)">Pain flagged.</p>':''}${l.note?`<p class="mu">${esc(l.note)}</p>`:''}<button class="btn ghost" data-edit="${esc(l.id)}" style="min-height:36px;padding:4px 12px;margin-top:8px">Edit</button></div>${l.poly?routeSVG(l.poly,'rt'):''}</div>`;
 }
 function renderWeek(){
   const w=PL.weeks[selW];
@@ -166,9 +166,9 @@ function renderSeason(){
 
 /* ================= data lab ================= */
 const estSec=l=>+l.sec||(+l.mi?+l.mi*PL.P.E[0]:0);
-const dayLoad=l=>RUNK.includes(l.k)&&+l.rpe?estSec(l)/60*+l.rpe:0;
+const dayLoad=l=>RUNK.includes(l.k)&&effort(l)?estSec(l)/60*effort(l):0;
 function acwr(){
-  const runs=LOGS.filter(l=>RUNK.includes(l.k)&&+l.rpe);if(runs.length<3)return null;const first=runs.reduce((m,l)=>l.date<m?l.date:m,'9999');if(dayDiff(pd(first),TODAY)<21)return{cal:true};
+  const runs=LOGS.filter(l=>RUNK.includes(l.k)&&effort(l));if(runs.length<3)return null;const first=runs.reduce((m,l)=>l.date<m?l.date:m,'9999');if(dayDiff(pd(first),TODAY)<21)return{cal:true};
   const sum=(a,b)=>runs.filter(l=>{const g=dayDiff(pd(l.date),TODAY);return g>=a&&g<b}).reduce((s,l)=>s+dayLoad(l),0);
   const a=sum(0,7)/7,c=sum(0,28)/28;return c>0?{r:a/c,a,c}:null;
 }
@@ -181,9 +181,9 @@ function renderLab(){
     const wks=[];for(let k=11;k>=0;k--){const a=addD(monday(TODAY),-7*k);wks.push({a,v:LOGS.filter(l=>{const d=pd(l.date);return d>=a&&d<=addD(a,6)}).reduce((s,l)=>s+dayLoad(l),0)})}
     const mx=Math.max(1,...wks.map(w=>w.v));
     $('load').innerHTML=`<div class="big" style="color:${z[1]}">${ac.r.toFixed(2)}×</div><div class="sm" style="font-weight:600;color:${z[1]}">${z[0]}</div><div style="display:flex;align-items:flex-end;gap:4px;height:80px;margin-top:12px">${wks.map((w,i)=>`<i title="${fd(w.a,{month:'short',day:'numeric'})}: ${Math.round(w.v)}" style="flex:1;height:${Math.max(2,w.v/mx*100)}%;background:${i===11?'var(--bl)':'var(--b2)'};border-radius:3px;display:block;transform-origin:bottom;animation:grow .8s var(--ease) ${i*40}ms both"></i>`).join('')}</div><div class="sm mu" style="margin-top:4px">Weekly load, last 12 weeks</div>`}
-  const r28=LOGS.filter(l=>RUNK.includes(l.k)&&+l.rpe&&dayDiff(pd(l.date),TODAY)<28&&dayDiff(pd(l.date),TODAY)>=0);
+  const r28=LOGS.filter(l=>RUNK.includes(l.k)&&effort(l)&&dayDiff(pd(l.date),TODAY)<28&&dayDiff(pd(l.date),TODAY)>=0);
   if(r28.length<2)$('mix').innerHTML=emptyBox('Needs a couple of runs with effort scores.');
-  else{let e=0,m=0,h=0;r28.forEach(l=>{const t=estSec(l)/60;+l.rpe<=4?e+=t:+l.rpe<=6?m+=t:h+=t});const T=e+m+h||1;const pe=e/T*100,pm=m/T*100,ph=h/T*100;
+  else{let e=0,m=0,h=0;r28.forEach(l=>{const t=estSec(l)/60,x=effort(l);x<=4?e+=t:x<=6?m+=t:h+=t});const T=e+m+h||1;const pe=e/T*100,pm=m/T*100,ph=h/T*100;
     $('mix').innerHTML=`<div class="big">${Math.round(pe)}%<span class="sm mu" style="font:500 14px Archivo"> easy</span></div><div class="zn"><i style="width:${pe}%;background:var(--b2)"></i><i style="width:${pm}%;background:var(--bl)"></i><i style="width:${ph}%;background:var(--deep)"></i></div><div class="sm mu">Easy ${Math.round(pe)}% · moderate ${Math.round(pm)}% · hard ${Math.round(ph)}%. ${pe<70?'Too much in the middle. Slow the easy days down.':'Good shape.'}</div>`}
   const ef=LOGS.filter(l=>(l.k==='easy'||l.k==='long')&&+l.hr>60&&+l.sec&&+l.mi).sort((a,b)=>a.date<b.date?-1:1).map(l=>({d:l.date,v:(+l.mi*MI/(+l.sec/60))/+l.hr}));
   if(ef.length<3)$('eff').innerHTML=emptyBox('Needs 3 easy runs with heart rate. Garmin import fills this in.','trail');
@@ -196,9 +196,9 @@ function renderLab(){
     for(let k=0;k<days;k++){const d=addD(st,k),ds=iso(d);const mi=LOGS.filter(l=>l.date===ds&&RUNK.includes(l.k)).reduce((a,l)=>a+(+l.mi||0),0);if(mi)cnt++;cells+=`<i title="${ds}: ${mi||0} mi" style="${mi?`background:color-mix(in srgb,var(--bl) ${30+70*mi/mx}%,var(--ln))`:''}"></i>`}
     for(let k=0;;k++){const ds=iso(addD(TODAY,-k));const ss=PL.weeks.flatMap(w=>w.days.map((x,i)=>[iso(addD(w.mon,i)),x])).find(z=>z[0]===ds);if(!ss)break;const need=ss[1].some(isRun);if(!need)continue;if(LOGS.some(l=>l.date===ds&&RUNK.includes(l.k)))streak++;else if(k>0)break;if(k>200)break}
     $('heat').innerHTML=`<div class="big">${cnt}<span class="sm mu" style="font:500 14px Archivo"> run days · ${streak} planned runs in a row</span></div><div class="heat">${cells}</div>`}
-  const pr=LOGS.filter(l=>l.poly);
-  if(!pr.length)$('routes').innerHTML=emptyBox('Import GPX files and every route gets drawn here.','creek');
-  else $('routes').innerHTML=`<div class="routes">${pr.slice(-60).reverse().map(l=>`<div title="${esc(l.date)} · ${esc(l.mi)} mi">${routeSVG(l.poly,'rt')}</div>`).join('')}</div>`;
+  const pr=LOGS.filter(l=>l.poly||l.shape);
+  if(!pr.length)$('routes').innerHTML=emptyBox('Synced Garmin runs and GPX imports get drawn here. Tap one to replay it.','creek');
+  else $('routes').innerHTML=`<div class="routes">${pr.slice(-60).reverse().map(l=>thumbBtn(l)).join('')}</div>`;
 }
 function decodePoly(str){let i=0,lat=0,lng=0;const out=[];while(i<str.length){let b,sh=0,r=0;do{b=str.charCodeAt(i++)-63;r|=(b&31)<<sh;sh+=5}while(b>=32&&i<str.length);lat+=r&1?~(r>>1):r>>1;sh=0;r=0;do{b=str.charCodeAt(i++)-63;r|=(b&31)<<sh;sh+=5}while(b>=32&&i<str.length);lng+=r&1?~(r>>1):r>>1;out.push([lat/1e5,lng/1e5])}return out}
 function routeSVG(poly,cls){try{const p=decodePoly(String(poly));if(p.length<2)return'';const k=Math.cos(p[0][0]*Math.PI/180);const xs=p.map(q=>q[1]*k),ys=p.map(q=>-q[0]);const x0=Math.min(...xs),y0=Math.min(...ys),w=Math.max(...xs)-x0||1e-6,h=Math.max(...ys)-y0||1e-6,s=88/Math.max(w,h);const ox=(100-w*s)/2,oy=(100-h*s)/2;
@@ -208,7 +208,7 @@ function routeSVG(poly,cls){try{const p=decodePoly(String(poly));if(p.length<2)r
 let armed=null;
 function renderHist(){
   const ls=[...LOGS].sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.at||0)-(a.at||0)).slice(0,40);
-  $('hist').innerHTML=ls.length?ls.map(l=>`<div class="h">${l.poly?routeSVG(l.poly,'rt'):'<span></span>'}<span><b>${fd(pd(l.date),{month:'short',day:'numeric'})}</b> · ${esc(LBL[l.k]||l.k)}${l.k==='strength'?` ${esc(l.tpl||'')}`:''}${l.src?' · '+esc({strava:'Strava',garmin:'Garmin',gpx:'GPX',sync:'Synced'}[l.src]||l.src):''}${placeOf(l)?' · '+esc(placeOf(l).n):''}${l.truffle?' · with Truffle':''}<br><span class="sm mu">${l.k==='strength'?esc({easy:'Felt easy',right:'Felt right',hard:'Felt hard'}[l.rating]||''):`${+l.mi?esc(l.mi)+' mi':''}${+l.sec?' in '+ttime(+l.sec):''}${+l.rpe?' · effort '+esc(l.rpe):' · needs effort'}${l.pain?' · pain':''}`}</span>${TID[l.id]?`<div class="tl">${esc(TID[l.id])}</div>`:''}</span><span style="display:flex;gap:6px"><button data-edit="${esc(l.id)}">Edit</button><button data-del="${esc(l.id)}" class="${armed===l.id?'arm':''}">${armed===l.id?'Tap again':'Delete'}</button></span></div>`).join(''):emptyBox('Nothing logged yet. Truffle is waiting by the door.');
+  $('hist').innerHTML=ls.length?ls.map(l=>`<div class="h">${thumbBtn(l)}<span><b>${fd(pd(l.date),{month:'short',day:'numeric'})}</b> · ${esc(LBL[l.k]||l.k)}${l.k==='strength'?` ${esc(l.tpl||'')}`:''}${l.src?' · '+esc({strava:'Strava',garmin:'Garmin',gpx:'GPX',sync:'Synced'}[l.src]||l.src):''}${placeOf(l)?' · '+esc(placeOf(l).n):''}${l.truffle?' · with Truffle':''}<br><span class="sm mu">${l.k==='strength'?esc({easy:'Felt easy',right:'Felt right',hard:'Felt hard'}[l.rating]||''):`${+l.mi?esc(l.mi)+' mi':''}${+l.sec?' in '+ttime(+l.sec):''}${effortTxt(l)?' · effort '+esc(effortTxt(l)):' · needs effort'}${heatAdj(l)>.004?` · ${esc(l.wx.t)}°F`:''}${l.pain?' · pain':''}`}</span>${TID[l.id]?`<div class="tl">${esc(TID[l.id])}</div>`:''}</span><span style="display:flex;gap:6px"><button data-edit="${esc(l.id)}">Edit</button><button data-del="${esc(l.id)}" class="${armed===l.id?'arm':''}">${armed===l.id?'Tap again':'Delete'}</button></span></div>`).join(''):emptyBox('Nothing logged yet. Truffle is waiting by the door.');
 }
 
 /* ================= v3: render today ================= */
@@ -265,7 +265,7 @@ function renderLatest(){
   const l=[...LOGS].filter(x=>RUNK.includes(x.k)&&+x.mi).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.at||0)-(a.at||0))[0];
   if(!l){$('latest').innerHTML=`<h3>On this run</h3>${emptyBox('Every run you log gets its own line here: a milestone, a fun equivalence, a first at a new spot. Your first one is waiting.','robot')}`;return}
   const p=placeOf(l),pa=+l.sec?+l.sec/+l.mi:null;
-  $('latest').innerHTML=`<div class="runcard">${l.poly?routeSVG(l.poly,'rt'):`<img src="photos/${l.truffle?'trail':'latte'}.jpg" alt="" style="width:110px;height:110px;border-radius:16px;object-fit:cover">`}<div><div class="sm mu">Latest run · ${fd(pd(l.date),{weekday:'short',month:'short',day:'numeric'})}${p?` · ${esc(p.n)}`:''}${l.truffle?' · with Truffle':''}</div><h3 style="margin:4px 0 8px">${esc(l.mi)} mi ${esc((LBL[l.k]||'').toLowerCase())}</h3><div class="nums">${+l.sec?`<div><b>${ttime(+l.sec)}</b><span>time</span></div>`:''}${pa?`<div><b>${pace(pa)}</b><span>avg /mi</span></div>`:''}${+l.hr?`<div><b>${esc(l.hr)}</b><span>avg HR</span></div>`:''}${+l.rpe?`<div><b>${esc(l.rpe)}</b><span>effort</span></div>`:''}</div></div></div>${TID[l.id]?`<div class="tid"><b>On this run:</b> ${esc(TID[l.id])}</div>`:''}`;
+  $('latest').innerHTML=`<div class="runcard">${l.poly||l.shape?thumbBtn(l):`<img src="photos/${l.truffle?'trail':'latte'}.jpg" alt="" style="width:110px;height:110px;border-radius:16px;object-fit:cover">`}<div><div class="sm mu">Latest run · ${fd(pd(l.date),{weekday:'short',month:'short',day:'numeric'})}${p?` · ${esc(p.n)}`:''}${l.truffle?' · with Truffle':''}</div><h3 style="margin:4px 0 8px">${esc(l.mi)} mi ${esc((LBL[l.k]||'').toLowerCase())}</h3><div class="nums">${+l.sec?`<div><b>${ttime(+l.sec)}</b><span>time</span></div>`:''}${pa?`<div><b>${pace(pa)}</b><span>avg /mi</span></div>`:''}${+l.hr?`<div><b>${esc(l.hr)}</b><span>avg HR</span></div>`:''}${effortTxt(l)?`<div><b>${esc(effortTxt(l))}</b><span>effort${+l.rpe?'':' (from HR)'}</span></div>`:''}</div></div></div>${heatLine(l)}${TID[l.id]?`<div class="tid"><b>On this run:</b> ${esc(TID[l.id])}</div>`:''}`;
 }
 let stripDone=false;
 function renderStrip(){if(stripDone)return;stripDone=true;$('strip').innerHTML=Object.entries(TCAP).map(([k,v])=>`<figure><img src="photos/${k}.jpg" alt="Truffle: ${esc(v)}" loading="lazy"><figcaption>${esc(v)}</figcaption></figure>`).join('')}
@@ -339,8 +339,8 @@ function slides(c){
   const ft=runs.filter(l=>+l.sec&&+l.mi>=3).sort((a,b)=>a.sec/a.mi-b.sec/b.mi)[0];if(ft)best.push(['Fastest pace',`${pace(ft.sec/ft.mi)}/mi`]);
   runs.filter(l=>l.k==='race'&&+l.sec).forEach(l=>{const r=RACES.find(x=>x.d===l.date||x.id==='philly'&&l.date===S.race);best.push([r?r.n.replace('Philly ','').replace('Saucony ',''):'Race',ttime(+l.sec)])});
   S1.push({cls:'nv',lbl:'Best efforts',h:'Your highlights',list:best.slice(0,5)});
-  const rr=runs.filter(l=>+l.rpe);
-  if(rr.length>=3){let e=0,T=0;rr.forEach(l=>{const t=+l.sec||+l.mi*600;T+=t;if(+l.rpe<=4||l.k==='long'&&+l.rpe<=5)e+=t});const pe=Math.round(e/T*100);
+  const rr=runs.filter(l=>effort(l));
+  if(rr.length>=3){let e=0,T=0;rr.forEach(l=>{const t=+l.sec||+l.mi*600;T+=t;if(effort(l)<=4||l.k==='long'&&effort(l)<=5)e+=t});const pe=Math.round(e/T*100);
     const per=pe>=78?['The Disciplined Diesel','Easy days stayed easy. That is how marathons get built.']:pe>=65?['Mostly Patient','Easy most days, with a habit of pressing. Keep an eye on it.']:['The Tempo Junkie','Too many runs in the middle. The old burnout pattern. Slow the easy days down.'];
     S1.push({cls:'or',lbl:'Your running personality',h:per[0],p:`${pe}% of your time was easy. ${per[1]}`})}
   S1.push({cls:'es',lbl:'Coffee math',big:Math.round(mi*100/190),unit:'lattes',p:`Earned at roughly 100 calories a mile and 190 a latte. A ballpark, not a diet number.`,beans:true,img2:'latte'});
@@ -429,6 +429,150 @@ function render(){
   if(selW==null||selW>=PL.weeks.length){const c=PL.weeks.find(w=>w.isCur);selW=c?c.i:TODAY<pd(S.start)?0:PL.weeks.length-1}
   renderToday();renderDeck();renderFeed();renderLatest();renderStrip();renderPassport();
   renderGoal();renderStress();renderCoach();renderWeek();renderRaces();renderSeason();
-  renderLab();renderTotals();renderPlaces();renderChapters();renderHist();fx();
+  renderLab();renderTotals();renderPlaces();renderChapters();renderHist();renderOdds();renderFade();renderWx();renderSim();fx();
 }
 
+
+/* ================= v4: heat, effort, replays ================= */
+function heatLine(l){
+  if(!l.wx)return'';const h=heatAdj(l),pa=+l.sec&&+l.mi?+l.sec/+l.mi:null;
+  return`<div class="sm mu" style="margin-top:10px">Weather at the start: ${esc(l.wx.t)}°F, dew point ${esc(l.wx.dp)}°F.${h>.004&&pa?` Heat cost about ${(h*100).toFixed(1)}%, so ${pace(pa)}/mi was worth about <b style="color:var(--ori)">${pace(pa/(1+h))}/mi</b> in cool air.`:' No heat penalty.'}</div>`;
+}
+function shapePts(l){
+  if(Array.isArray(l.shape)&&l.shape.length>=2)return l.shape.map(p=>({x:+p[0],y:+p[1],p:p[2]==null?null:+p[2]}));
+  if(l.poly){const q=decodePoly(String(l.poly));if(q.length<2)return null;const k=111320*Math.cos(q[0][0]*Math.PI/180);return q.map(z=>({x:(z[1]-q[0][1])*k,y:(z[0]-q[0][0])*110540,p:null}))}
+  return null;
+}
+function fitPts(pts,W,H,pad){const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);const s=Math.min((W-2*pad)/(x1-x0||1),(H-2*pad)/(y1-y0||1));const ox=(W-(x1-x0)*s)/2,oy=(H-(y1-y0)*s)/2;return pts.map(p=>({...p,X:(p.x-x0)*s+ox,Y:H-((p.y-y0)*s+oy)}))}
+function paceScale(pts){const ps=pts.map(p=>p.p).filter(x=>x>0&&x<1500).sort((a,b)=>a-b);if(ps.length<5)return null;return{lo:ps[Math.floor(ps.length*.05)],hi:ps[Math.floor(ps.length*.95)]}}
+function paceColor(p,sc){if(!sc||!(p>0))return'var(--mu)';const t=Math.max(0,Math.min(1,(p-sc.lo)/((sc.hi-sc.lo)||1)));const a=[251,79,20],b=[92,124,192];return`rgb(${a.map((v,i)=>Math.round(v+(b[i]-v)*t)).join(',')})`}
+function shapeSVG(l,cls){const pts=shapePts(l);if(!pts)return'';const f=fitPts(pts,100,100,6),sc=paceScale(pts);
+  if(!sc)return`<svg class="${cls}" viewBox="0 0 100 100" aria-hidden="true"><path d="M${f.map(p=>p.X.toFixed(1)+','+p.Y.toFixed(1)).join('L')}" pathLength="1" class="draw"/></svg>`;
+  return`<svg class="${cls}" viewBox="0 0 100 100" aria-hidden="true">${f.slice(1).map((p,i)=>`<line x1="${f[i].X.toFixed(1)}" y1="${f[i].Y.toFixed(1)}" x2="${p.X.toFixed(1)}" y2="${p.Y.toFixed(1)}" stroke="${paceColor(p.p,sc)}" stroke-width="3" stroke-linecap="round"/>`).join('')}</svg>`}
+function thumbBtn(l){const sv=l.shape||l.poly?shapeSVG(l,'rt'):'';return sv?`<button class="thumb" data-rr="${esc(l.id)}" aria-label="Replay the ${esc(l.mi)} mile run on ${esc(l.date)}" title="Replay">${sv}</button>`:'<span></span>'}
+let RP={raf:0};
+function openReplay(id){
+  const l=LOGS.find(x=>x.id===id);if(!l)return;const raw=shapePts(l);if(!raw){toast('No route on this run.');return}
+  const W=600,H=440,f=fitPts(raw,W,H,30),sc=paceScale(raw);
+  const cum=[0];for(let i=1;i<f.length;i++)cum.push(cum[i-1]+Math.hypot(raw[i].x-raw[i-1].x,raw[i].y-raw[i-1].y));
+  const scale=+l.mi?(+l.mi*MI)/(cum[cum.length-1]||1):1;
+  const segs=f.slice(1).map((p,i)=>`<line data-i="${i}" x1="${f[i].X.toFixed(1)}" y1="${f[i].Y.toFixed(1)}" x2="${p.X.toFixed(1)}" y2="${p.Y.toFixed(1)}" stroke="${paceColor(p.p,sc)}" stroke-width="6" stroke-linecap="round" opacity="0"/>`).join('');
+  const ghost=`<path d="M${f.map(p=>p.X.toFixed(1)+','+p.Y.toFixed(1)).join('L')}" fill="none" stroke="var(--ln)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const dot=l.truffle?`<text id="rpDot" font-size="26" text-anchor="middle" dominant-baseline="central">🐾</text>`:`<circle id="rpDot" r="9" fill="var(--or)" stroke="#fff" stroke-width="3"/>`;
+  const p=placeOf(l);
+  $('rpBody').innerHTML=`<div class="sm mu">${fd(pd(l.date),{weekday:'long',month:'short',day:'numeric'})}${p?' · '+esc(p.n):''}${l.truffle?' · with Truffle':''}</div><h3 style="margin:4px 0 10px">${esc(l.mi)} mi ${esc((LBL[l.k]||'').toLowerCase())}</h3>
+    <svg viewBox="0 0 ${W} ${H}" class="rpsvg" role="img" aria-label="Animated route replay">${ghost}${segs}${dot}</svg>
+    <div class="rpbar"><button class="btn sm" id="rpPlay">Pause</button><input type="range" id="rpScrub" min="0" max="${f.length-1}" value="0" aria-label="Scrub through the run"><div class="nums"><div><b id="rpMi">0.0</b><span>mi</span></div><div><b id="rpPace">–</b><span>pace /mi</span></div></div></div>
+    ${sc?`<div class="rpleg"><span>Fast ${pace(sc.lo)}</span><i></i><span>${pace(sc.hi)} easy</span></div>`:'<p class="sm mu">No pace data on this route, so it is drawn in one color.</p>'}
+    <p class="sm mu" style="margin:6px 0 0">${l.src==='sync'?'The first and last 400 m are cut off for privacy.':'Drawn from the GPS file.'}</p>`;
+  const lines=[...$('rpBody').querySelectorAll('line[data-i]')],dotEl=$('rpDot');
+  let k=0,playing=!RM,t0=performance.now(),dur=Math.min(9000,Math.max(4500,f.length*40));
+  const show=i=>{k=Math.max(0,Math.min(f.length-1,Math.round(i)));lines.forEach((ln,j)=>ln.setAttribute('opacity',j<k?'1':'0'));const q=f[k];
+    if(dotEl.tagName==='text'){dotEl.setAttribute('x',q.X);dotEl.setAttribute('y',q.Y)}else{dotEl.setAttribute('cx',q.X);dotEl.setAttribute('cy',q.Y)}
+    $('rpMi').textContent=(cum[k]*scale/MI).toFixed(1);$('rpPace').textContent=raw[k].p?pace(raw[k].p):'–';$('rpScrub').value=k};
+  const tick=t=>{if($('rp').hidden)return;if(playing){const pr=Math.min(1,(t-t0)/dur);show(pr*(f.length-1));if(pr>=1){playing=false;$('rpPlay').textContent='Replay'}}RP.raf=requestAnimationFrame(tick)};
+  $('rpPlay').onclick=()=>{if(playing){playing=false;$('rpPlay').textContent='Play'}else{if(k>=f.length-1)k=0;t0=performance.now()-k/(f.length-1)*dur;playing=true;$('rpPlay').textContent='Pause'}};
+  $('rpScrub').oninput=e=>{playing=false;$('rpPlay').textContent='Play';show(+e.target.value)};
+  if(!playing){show(f.length-1);$('rpPlay').textContent='Replay'}else show(0);
+  $('rp').hidden=false;document.body.style.overflow='hidden';cancelAnimationFrame(RP.raf);RP.raf=requestAnimationFrame(tick);
+}
+function closeReplay(){$('rp').hidden=true;document.body.style.overflow='';cancelAnimationFrame(RP.raf)}
+
+/* ================= v4: long-run fade ================= */
+function renderFade(){
+  const lr=LOGS.filter(l=>RUNK.includes(l.k)&&l.fade!=null&&isFinite(+l.fade)).sort((a,b)=>a.date<b.date?-1:1);
+  if(lr.length<2){$('fade').innerHTML=emptyBox('Needs 2 synced runs of 50+ minutes with heart rate. Garmin sync fills this in.','trail');return}
+  const last=lr.slice(-3),avg=last.reduce((a,l)=>a+ +l.fade,0)/last.length;
+  const z=avg<5?['Durable','var(--bl)','Pace and heart rate stay together late in long runs. That is marathon-ready aerobic fitness.']:avg<8?['Getting there','var(--amb)','Some drift in the second half. Keep long runs truly easy and it will come down.']:['Fading','var(--red)','Heart rate climbs a lot for the same pace late in long runs. More easy volume, fuel earlier, and check heat on these days.'];
+  const W=320,H=130,mx=Math.max(12,...lr.map(l=>+l.fade)),mn=Math.min(-2,...lr.map(l=>+l.fade));const px=i=>12+(W-24)*i/Math.max(1,lr.length-1),py=v=>H-12-(H-24)*(v-mn)/(mx-mn);
+  $('fade').innerHTML=`<div class="big" style="color:${z[1]}">${avg.toFixed(1)}%</div><div class="sm" style="font-weight:700;color:${z[1]}">${z[0]} · last ${last.length} runs</div>
+  <svg viewBox="0 0 ${W} ${H}" style="width:100%;margin-top:8px"><rect x="0" y="${py(5)}" width="${W}" height="${Math.max(0,py(mn)-py(5))}" fill="color-mix(in srgb,var(--bl) 10%,transparent)"/><line x1="0" x2="${W}" y1="${py(5)}" y2="${py(5)}" stroke="var(--mu)" stroke-dasharray="4 4"/><text x="${W-4}" y="${py(5)-4}" text-anchor="end" font-size="10" fill="var(--mu)">5%</text>
+  <path d="M${lr.map((l,i)=>px(i)+','+py(+l.fade)).join('L')}" fill="none" stroke="${z[1]}" stroke-width="2.5" pathLength="1" class="draw"/>${lr.map((l,i)=>`<circle cx="${px(i)}" cy="${py(+l.fade)}" r="${l.k==='long'?4.5:3}" fill="${+l.fade<5?'var(--bl)':+l.fade<8?'var(--amb)':'var(--red)'}"><title>${esc(l.date)} · ${esc(l.mi)} mi · ${esc(l.fade)}%</title></circle>`).join('')}</svg>
+  <p class="sm mu" style="margin:6px 0 0">${z[2]}</p>`;
+}
+function renderWx(){
+  const w=LOGS.filter(l=>RUNK.includes(l.k)&&l.wx);
+  if(!w.length){$('wxc').innerHTML=emptyBox('Synced runs get the temperature and dew point at the start. Heat-adjusted paces show up here.','creek');return}
+  const hot=w.filter(l=>heatAdj(l)>.004).sort((a,b)=>heatAdj(b)-heatAdj(a));
+  const worst=hot[0];
+  $('wxc').innerHTML=`<div class="big">${hot.length}<span class="sm mu" style="font:500 14px Archivo"> of ${w.length} runs heat-adjusted</span></div>
+  ${worst?`<p class="sm" style="margin:8px 0 0">Toughest: ${fd(pd(worst.date),{month:'short',day:'numeric'})}, ${esc(worst.wx.t)}°F with dew point ${esc(worst.wx.dp)}°F, about ${(heatAdj(worst)*100).toFixed(1)}% slower than cool air.</p>`:'<p class="sm mu" style="margin:8px 0 0">No heat penalty yet. Summer will change that.</p>'}
+  <p class="sm mu" style="margin:6px 0 0">Rule of thumb: add temperature and dew point (°F). 100 or under costs nothing, 150 about 4.5%, 180 about 10%. Time trials, races and workouts count at their heat-adjusted pace.</p>`;
+}
+
+/* ================= v4: race odds ================= */
+const pctTxt=p=>p>=.99?'>99%':p<.01?'<1%':Math.round(p*100)+'%';
+function oddsHist(o){let h={};try{h=JSON.parse(localStorage.getItem('r262_odds')||'{}')}catch(e){}
+  if(o&&!DEMO){h[TISO]=o.goals.map(g=>+g.p.toFixed(3));const ks=Object.keys(h).sort();ks.slice(0,Math.max(0,ks.length-400)).forEach(k=>delete h[k]);try{localStorage.setItem('r262_odds',JSON.stringify(h))}catch(e){}}
+  return Object.entries(h).sort((a,b)=>a[0]<b[0]?-1:1)}
+const boxW=(id,max)=>{const e=$(id);const w=(e&&e.clientWidth)||(typeof innerWidth==='number'?innerWidth:400)-40;return Math.round(Math.min(max,Math.max(300,w-40)))};
+function renderOdds(){
+  const o=odds();
+  if(!o){$('oddsT').innerHTML='';$('odds').innerHTML='';return}
+  const hist=oddsHist(o),gi=Object.keys(GOALS).indexOf(S.goal);
+  $('oddsT').innerHTML=`<div class="top"><h3>Race odds today</h3><button class="btn ghost sm" data-tab="plan" data-anchor="oddsS">How</button></div>
+    <div class="og">${o.goals.map(g=>`<div class="${g.k===S.goal?'on':''}"><b data-count="${Math.round(g.p*100)}">${pctTxt(g.p)}</b><span>${esc(g.l)}</span></div>`).join('')}</div>
+    <p class="sm mu" style="margin:8px 0 0">Most likely finish ${ttime(o.median)}. 8 in 10 race days land between ${ttime(o.lo)} and ${ttime(o.hi)}.</p>`;
+  // density over finish time
+  const W=boxW('odds',680),H=200,t0=10800,t1=15600,tx=t=>24+(W-48)*(t-t0)/(t1-t0);
+  const pts=[];for(let t=t0;t<=t1;t+=60){const v=vdot(42195,t),v2=vdot(42195,t+60),dv=v-v2;const z=(v-o.mu)/o.sd;pts.push([t,Math.exp(-z*z/2)*dv])}
+  const mx=Math.max(...pts.map(p=>p[1]))||1,ty=y=>H-28-(H-56)*y/mx;
+  const area=`M${tx(t0)},${H-28}L${pts.map(p=>tx(p[0]).toFixed(1)+','+ty(p[1]).toFixed(1)).join('L')}L${tx(t1)},${H-28}Z`;
+  const lines=Object.entries(GOALS).map(([k,g])=>`<line x1="${tx(g.t)}" x2="${tx(g.t)}" y1="16" y2="${H-28}" stroke="${k===S.goal?'var(--or)':'var(--mu)'}" stroke-width="${k===S.goal?2:1}" stroke-dasharray="${k===S.goal?'':'4 4'}"/><text x="${tx(g.t)}" y="12" text-anchor="middle" font-size="11" font-weight="700" fill="${k===S.goal?'var(--ori)':'var(--mu)'}">${esc(g.short)}</text>`).join('');
+  const ticks=[3,3.25,3.5,3.75,4,4.25].map(h=>{const t=h*3600;return`<text x="${tx(t)}" y="${H-10}" text-anchor="middle" font-size="11" fill="var(--mu)">${ttime(t).slice(0,4)}</text>`}).join('');
+  const spark=hist.length>=2?(()=>{const sw=260,sh=50,xs=i=>4+(sw-8)*i/(hist.length-1),ys=v=>sh-4-(sh-8)*v;return`<svg viewBox="0 0 ${sw} ${sh}" style="width:100%;max-width:260px"><path d="M${hist.map((h,i)=>xs(i)+','+ys(h[1][gi]||0)).join('L')}" fill="none" stroke="var(--or)" stroke-width="2"/></svg>`})():'';
+  $('odds').innerHTML=`<div class="og big3">${o.goals.map(g=>`<div class="${g.k===S.goal?'on':''}"><b>${pctTxt(g.p)}</b><span>${esc(g.l)}</span></div>`).join('')}</div>
+  <svg viewBox="0 0 ${W} ${H}" style="width:100%;margin-top:12px" role="img" aria-label="Likely finish times"><defs><linearGradient id="og" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--or)" stop-opacity=".55"/><stop offset="1" stop-color="var(--or)" stop-opacity=".05"/></linearGradient></defs><path d="${area}" fill="url(#og)" stroke="var(--or)" stroke-width="2"/>${lines}${ticks}</svg>
+  ${spark?`<div class="sm mu" style="margin-top:6px">${esc(GOALS[S.goal].l)} odds, day by day</div>${spark}`:''}
+  <details class="acc" style="margin-top:12px"><summary>How this is worked out</summary><div class="in sm"><ul>
+    <li><b>Fitness now:</b> VDOT ${PL.F.V.toFixed(1)}, from your starting 5K and every real test since.</li>
+    <li><b>Expected gain:</b> the rest of the ${esc(goal().l)} path (+${o.gain.toFixed(1)}), scaled by how much of the plan you've run: <b>${Math.round(o.comp*100)}%</b> ${o.graded?`over the last ${o.graded} graded week${o.graded>1?'s':''}`:'assumed until weeks are graded'}.</li>
+    <li><b>Spread:</b> ±${o.sd.toFixed(1)} VDOT. Wider with ${o.T} days to go and ${o.tests} real test${o.tests===1?'':'s'} so far; it tightens as you race.</li>
+    <li>A model, not a promise. Weather, pacing and fueling on the day aren't in it.</li></ul></div></details>`;
+}
+
+/* ================= v4: Philly course simulator ================= */
+// Per-mile elevation change in feet. Approximate, from published course guides: miles 1 to 7 flat apart from a drop
+// to the Delaware in mile 3, the 34th St climb in mile 8, down past the Zoo, the climb after mile 9, down to the river.
+// Rolling but small 18 to 21. Drop the official course GPX to replace this with exact numbers.
+const COURSE0={src:'Approximate, from course guides',d:[0,0,-21,0,0,0,0,75,-70,80,-80,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]};
+let SIM={t:null,strat:'effort'};
+function course(){try{const c=JSON.parse(localStorage.getItem('r262_course')||'null');if(c&&Array.isArray(c.d)&&c.d.length>=26)return c}catch(e){}return COURSE0}
+function simSplits(T,strat){
+  const c=course(),len=i=>i<26?1:.2188;
+  const f=c.d.map((dz,i)=>{const G=dz*.3048/(1609.344*len(i))*100;let x=strat==='pace'?1:1+(G>0?.033*G:.018*G);if(strat==='neg')x*=i<13?1.006:.994;return x});
+  const base=T/f.reduce((a,x,i)=>a+x*len(i),0);let cum=0;
+  return c.d.map((dz,i)=>{const s=base*f[i]*len(i);cum+=s;return{mi:i<26?i+1:26.2,dz,split:s,pace:base*f[i],cum}});
+}
+function renderSim(){
+  if(SIM.t==null)SIM.t=Math.floor(goal().t/30)*30;
+  const sp=simSplits(SIM.t,SIM.strat),c=course(),avg=SIM.t/26.2188;
+  const fr=LOGS.filter(l=>l.fade!=null&&+l.mi>=10).sort((a,b)=>a.date<b.date?-1:1).slice(-3);const fade=fr.length?fr.reduce((a,l)=>a+ +l.fade,0)/fr.length:null;
+  const gels=[];let nx=40*60;sp.forEach(s=>{if(s.cum>=nx&&s.mi<26){gels.push(s.mi);nx+=40*60}});
+  const W=boxW('sim',680),H=200,bw=(W-40)/27,mxA=Math.max(...sp.map(s=>Math.abs(s.pace-avg)))||1;
+  let el=0;const prof=[0,...c.d.map(dz=>el+=dz)];const emn=Math.min(...prof),emx=Math.max(...prof);const ey=e=>H-48-(H-90)*(e-emn)/((emx-emn)||1);
+  const bars=sp.map((s,i)=>{const x=20+i*bw,col=s.pace<avg-1?'var(--or)':s.pace>avg+1?'var(--bl)':'var(--b2)';return`<rect x="${x+1}" y="${H-36}" width="${Math.max(1,bw*(i<26?1:.22)-2)}" height="16" rx="3" fill="${col}"><title>Mile ${s.mi}: ${pace(s.pace)}/mi</title></rect>`}).join('');
+  const line=`<path d="M${prof.map((e,i)=>(20+i*bw).toFixed(1)+','+ey(e).toFixed(1)).join('L')}" fill="none" stroke="var(--ink)" stroke-width="2.5"/>`;
+  const gelM=gels.map(m=>`<text x="${20+(m-.5)*bw}" y="${ey(prof[Math.round(m)])-10}" text-anchor="middle" font-size="15">⚡</text>`).join('');
+  const mk=(W<420?[5,10,15,20,26]:[5,10,13,15,20,26]).map(m=>`<text x="${20+m*bw}" y="${H-4}" text-anchor="middle" font-size="11" fill="var(--mu)">${m===13?'13.1':m===26?'26.2':m}</text>`).join('');
+  const half=sp[12].cum+sp[13].pace*.1;
+  if(!$('simT'))$('sim').innerHTML=`<div class="simc">
+    <label>Goal time <output id="simO"></output><input type="range" id="simT" min="11100" max="14400" step="30" value="${SIM.t}"></label>
+    <div class="seg" id="simS">${[['effort','Even effort'],['pace','Even pace'],['neg','Negative split']].map(([k,l])=>`<button aria-pressed="${SIM.strat===k}" data-strat="${k}">${l}</button>`).join('')}</div></div><div id="simR"></div>
+    <label class="drop" id="cdrop" style="margin-top:12px"><input type="file" id="cfile" accept=".gpx,application/gpx+xml"><b>Drop the official course GPX</b><br><span class="sm mu">Replaces the approximate climbs with exact elevation.</span></label>`;
+  $('simO').textContent=ttime(SIM.t);$('simT').value=SIM.t;$('simS').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.strat===SIM.strat));
+  $('simR').innerHTML=`<div class="kp" style="margin-top:14px"><div class="acc"><b>${pace(avg)}</b><span>average /mi</span></div><div><b>${ttime(half)}</b><span>halfway</span></div><div><b>${gels.length}</b><span>gels, every ~40 min</span></div></div>
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%" role="img" aria-label="Course elevation and split plan">${line}${bars}${gelM}${mk}</svg>
+    <div class="sm mu" style="display:flex;gap:14px;flex-wrap:wrap;margin-top:4px"><span><i class="lg" style="background:var(--or)"></i>faster than average</span><span><i class="lg" style="background:var(--bl)"></i>slower (climbs)</span><span>⚡ gel</span><span>${esc(c.src)}, height exaggerated</span></div>
+    ${fade!=null?`<p class="sm" style="margin:10px 0 0">${fade>5?`Your last long runs drifted <b>${fade.toFixed(1)}%</b> in the second half. Rough read: miles 21 to 26 could come in around ${Math.round(avg*(fade-5)/100)} sec/mi slower than these splits unless that comes down.`:`Your last long runs drifted <b>${fade.toFixed(1)}%</b>, inside the 5% line. Holding these splits late is realistic.`}</p>`:'<p class="sm mu" style="margin:10px 0 0">Once long runs sync with heart rate, this shows where you would likely fade.</p>'}
+    <details class="acc" style="margin-top:12px"><summary>Mile by mile</summary><div class="in"><div style="overflow-x:auto"><table class="t"><thead><tr><th>Mile</th><th class="n">Climb</th><th class="n">Split</th><th class="n">Total</th></tr></thead><tbody>${sp.map(s=>`<tr><td>${s.mi}${gels.includes(s.mi)?' ⚡':''}</td><td class="n">${s.dz>0?'+':''}${s.dz} ft</td><td class="n">${ttime(s.split)}</td><td class="n">${ttime(s.cum)}</td></tr>`).join('')}</tbody></table></div></div></details>
+    ${c===COURSE0?'':'<button type="button" class="btn ghost sm" id="creset" style="margin-top:10px">Go back to the approximate course</button>'}`;
+}
+function courseFromGPX(text){
+  const doc=new DOMParser().parseFromString(text,'application/xml');const pts=[...doc.getElementsByTagName('trkpt'),...doc.getElementsByTagName('rtept')].map(p=>{const e=p.getElementsByTagName('ele')[0];return{la:+p.getAttribute('lat'),lg:+p.getAttribute('lon'),e:e?+e.textContent:null}}).filter(p=>p.e!=null&&isFinite(p.la));
+  if(pts.length<50)return null;let d=0;const at=[];pts.forEach((p,i)=>{if(i)d+=hav(pts[i-1].la,pts[i-1].lg,p.la,p.lg);at.push([d,p.e])});
+  if(d<40000||d>44000)return{err:`That route is ${(d/MI).toFixed(1)} mi, not a marathon.`};
+  const eAt=m=>{let i=at.findIndex(a=>a[0]>=m);if(i<=0)return at[Math.max(0,i)][1];const [d0,e0]=at[i-1],[d1,e1]=at[i];return e0+(e1-e0)*(m-d0)/((d1-d0)||1)};
+  const out=[];for(let k=0;k<27;k++){const a=k*MI,b=Math.min(d,(k+1)*MI);out.push(Math.round((eAt(b)-eAt(a))*3.28084))}
+  return{src:'From your course GPX',d:out};
+}

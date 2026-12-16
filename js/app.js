@@ -48,6 +48,10 @@ $('lf').addEventListener('submit',async e=>{
 document.addEventListener('click',e=>{
   const t=e.target.closest('button,[data-rplan]');if(!t)return;
   if(t.dataset.tab){go(t.dataset.tab,t.dataset.anchor);return}
+  if(t.dataset.rr){openReplay(t.dataset.rr);return}
+  if(t.id==='rpx'){closeReplay();return}
+  if(t.dataset.strat){SIM.strat=t.dataset.strat;renderSim();return}
+  if(t.id==='creset'){try{localStorage.removeItem('r262_course')}catch(e){}renderSim();toast('Back to the approximate course.');return}
   if(t.dataset.play){wOpen(t.dataset.play);return}
   if(t.dataset.xch){exportChapter(t.dataset.xch);return}
   if(t.dataset.replay){wShow(0);return}
@@ -81,7 +85,7 @@ $('xjson').onclick=async()=>{await saveFile('road-to-26-backup.json','applicatio
 $('xics').onclick=async()=>{await saveFile('road-to-26-plan.ics','text/calendar',planICS());$('xmsg').textContent='Calendar saved. The plan adapts as you log, so re-export now and then.'};
 $('demo').onchange=e=>{DEMO=e.target.checked;renderChapters()};
 $('wx').onclick=wClose;$('wl').onclick=()=>wShow(WP.i-1);$('wr').onclick=()=>{if(WP.i<WP.s.length-1)wShow(WP.i+1);else wClose()};
-document.addEventListener('keydown',e=>{if($('wp').hidden)return;if(e.key==='Escape')wClose();else if(e.key==='ArrowRight')$('wr').click();else if(e.key==='ArrowLeft')wShow(WP.i-1)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('rp').hidden){closeReplay();return}if($('wp').hidden)return;if(e.key==='Escape')wClose();else if(e.key==='ArrowRight')$('wr').click();else if(e.key==='ArrowLeft')wShow(WP.i-1)});
 $('wf').addEventListener('pointerdown',()=>{WP.paused=true});addEventListener('pointerup',()=>{WP.paused=false});
 $('wsave').onclick=async()=>{
   WP.paused=true;const b=await slidePNG(WP.s[WP.i]);if(!b){toast('Couldn\'t draw that slide.');return}
@@ -89,6 +93,11 @@ $('wsave').onclick=async()=>{
   try{if(window.claude&&typeof window.claude.use==='function'){const d=await window.claude.use('downloads');if(d&&typeof d.save==='function'){await d.save({filename:name,data:b});ok=true}}}catch(e){}
   if(ok)toast('Slide saved.','armsup');else{$('saveimgi').src=URL.createObjectURL(b);$('saveimg').hidden=false}
 };
+document.addEventListener('input',e=>{if(e.target.id==='simT'){SIM.t=+e.target.value;renderSim()}});
+document.addEventListener('change',async e=>{if(e.target.id!=='cfile')return;const f=e.target.files[0];e.target.value='';if(!f)return;const c=courseFromGPX(await f.text());
+  if(!c){toast('No elevation in that file.');return}if(c.err){toast(c.err);return}try{localStorage.setItem('r262_course',JSON.stringify(c))}catch(e){}renderSim();toast('Course elevation loaded.','armsup')});
+$('rp').addEventListener('click',e=>{if(e.target.id==='rp')closeReplay()});
+if(/github\.io$/.test(location.hostname))$('ghNote').hidden=false;
 $('saveimgx').onclick=()=>{$('saveimg').hidden=true;WP.paused=false};
 document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>go(b.dataset.tab));
 
@@ -119,6 +128,7 @@ go(location.hash.slice(1)||'today');
 (async()=>{
   try{const r=await fetch('data/activities.json',{cache:'no-store'});if(r.ok){const j=await r.json();const a=Array.isArray(j)?j:(j.activities||[]);
     SYNC=a.filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(String(x.date))&&+x.mi>0).map(x=>({...x,id:x.id||('s'+hsh(x.date+'|'+x.mi)),src:x.src||'sync',k:x.k||kindFrom(x.note,x.date,+x.mi)}));if(SYNC.length)render()}}catch(e){}
+  try{let saved=null;try{saved=localStorage.getItem(LS)}catch(e){}if(!saved){const r=await fetch('data/settings.json',{cache:'no-store'});if(r.ok){S={...DEF,...(await r.json())};fillSettings();render()}}}catch(e){}
   try{const r=await fetch('data/feed.json',{cache:'no-store'});if(r.ok){const j=await r.json();FEED=Array.isArray(j)?j:(j.items||[]);renderFeed()}}catch(e){}
 })();
 if(window.claude&&typeof window.claude.use==='function'){

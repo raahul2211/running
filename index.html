@@ -39,6 +39,7 @@
   <div class="wrap todaycard"><div class="tc rv" id="today"><div class="lb">Loading</div></div></div>
   <div class="wrap">
     <section class="blk" id="passport-today" hidden></section>
+    <section class="blk"><div class="card rv" id="oddsT"></div></section>
     <section class="blk"><div class="grid">
       <div class="card rv"><h3>On deck</h3><p class="sm mu" style="margin:4px 0 12px">The next three run days.</p><div class="deck" id="deck"></div></div>
       <div class="card rv"><h3>Meanwhile</h3><p class="sm mu" style="margin:4px 0 6px">Countdowns, deadlines and updates from your inbox.</p><div class="feed" id="feed"></div></div>
@@ -55,6 +56,7 @@
     <div class="card rv"><div class="kp" id="gkp"></div><div class="chart" id="traj"></div><p class="sm mu" style="margin:10px 0 0">Fitness score (VDOT) over time. Lines are the path each goal needs, dots are real results. Tap the chart to read any date.</p></div>
     <div class="card rv" style="margin-top:14px"><h3>Checkpoints</h3><p class="sm mu" style="margin:4px 0 6px">What each race should take if you're on the path. Beat the number and you're ahead.</p><div style="overflow-x:auto"><table class="t" id="cps"></table></div></div>
   </section>
+  <section class="blk" id="oddsS"><h2 class="rv">The odds</h2><p class="lede rv">Your chance of each goal if race day were decided by today's data. It moves every time you log, sync or race.</p><div class="card rv" id="odds"></div></section>
   <section class="blk" id="passport"></section>
   <section class="blk"><h2 class="rv">Coach</h2><p class="lede rv">Grades every finished week, watches your effort, and rewrites what's ahead.</p>
     <div class="grid"><div class="card rv" id="status"></div><div class="card rv"><div class="paces" id="paces"></div><p class="sm mu" id="pnote" style="margin:10px 0 0"></p></div></div></section>
@@ -87,6 +89,7 @@
 
 <!-- ======================= RACES ======================= -->
 <section class="view" id="v-races"><div class="wrap">
+  <section class="blk"><h2 class="rv">Race day: Philly</h2><p class="lede rv">Pick a goal time and a strategy. Splits bend around the Fairmount Park climbs at miles 8 and 10, with a gel about every 40 minutes.</p><div class="card rv" id="sim"></div></section>
   <section class="blk"><h2 class="rv">Races</h2><p class="lede rv">From your inbox plus what's worth adding in 2027. Anything ticked "In plan" reshapes that week: 5Ks replace the workout, Sunday races replace the long run, time trials drop when a race is close.</p>
   <div class="rg"><div class="card rv" id="rlist"></div>
     <div style="display:grid;gap:14px"><figure class="photo rv" style="min-height:420px"><img src="photos/loveday.jpg" alt="Truffle in a red sweater in front of a LOVE sculpture" loading="lazy"><figcaption>Love Run training partner, already scouting the course.</figcaption></figure><div class="card rv sm" id="rsum"></div></div></div></section>
@@ -117,7 +120,9 @@
       <div class="card rv"><h3>Aerobic efficiency</h3><p class="sm mu" style="margin:4px 0 0">Meters per heartbeat on easy runs. Rising means a bigger engine.</p><div id="eff"></div></div>
       <div class="card rv"><h3>Consistency</h3><p class="sm mu" style="margin:4px 0 0">Every day since Jan 4. Darker is more miles.</p><div id="heat"></div></div>
       <div class="card rv"><h3>Your places</h3><p class="sm mu" style="margin:4px 0 0">Ranked by runs, from GPS or what you tag.</p><div class="places" id="places"></div></div>
-      <div class="card rv"><h3>Every route</h3><p class="sm mu" style="margin:4px 0 0">Drawn from imported GPS.</p><div id="routes"></div></div>
+      <div class="card rv"><h3>Long-run fade</h3><p class="sm mu" style="margin:4px 0 0">Heart rate vs pace, first half against second half, on runs of 50+ minutes. Under 5% means the engine holds late.</p><div id="fade"></div></div>
+      <div class="card rv"><h3>Heat</h3><p class="sm mu" style="margin:4px 0 0">Temperature and dew point at the start of each synced run.</p><div id="wxc"></div></div>
+      <div class="card rv"><h3>Every route</h3><p class="sm mu" style="margin:4px 0 0">Colored by pace, orange is fast. Tap any route to replay it.</p><div id="routes"></div></div>
     </div>
   </section>
 </div></section>
@@ -157,6 +162,7 @@
       <label>Starting 5K time<input id="sAT" placeholder="24:30" inputmode="numeric" autocomplete="off"></label>
       <label>As of<input type="date" id="sAD"></label>
       <label>Peak weekly miles<input id="sPeak" inputmode="numeric" placeholder="auto from goal" autocomplete="off"></label>
+      <label>Max heart rate<input id="sMaxHR" inputmode="numeric" placeholder="auto from your runs" autocomplete="off"></label>
       <div><button class="btn" type="submit">Save settings</button></div>
     </form>
     <p class="sm mu">Race dates marked est. aren't announced yet. Coffee math uses about 100 calories a mile and 190 a latte; it's a ballpark, not a diet number.</p>
@@ -185,10 +191,12 @@
       <div id="fLoads" class="g2"></div>
     </div>
     <label>Note<input id="fN" autocomplete="off" placeholder="optional"></label>
+    <p class="sm mu" id="ghNote" hidden style="margin:0">On this page, edits stay in this browser. To make an effort score stick everywhere, add it to the run title in Garmin Connect, like "easy e4".</p>
     <div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" class="btn ghost" id="fX">Cancel</button><button type="submit" class="btn">Save</button></div>
   </form>
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
+<div class="rp" id="rp" hidden role="dialog" aria-label="Route replay"><div class="rpin"><button class="x" id="rpx" aria-label="Close">×</button><div id="rpBody"></div></div></div>
 <div class="saveimg" id="saveimg" hidden><div><img id="saveimgi" alt="Wrapped slide image"><p>Press and hold the image to save it.</p><p><button class="btn ghost sm" id="saveimgx" style="color:#fff;border-color:rgba(255,255,255,.4)">Close</button></p></div></div>
 <script src="js/plan.js"></script>
 <script src="js/data.js"></script>

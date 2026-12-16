@@ -1,7 +1,7 @@
 // Plan engine: settings, VDOT math, races, fitness timeline, week assembly, weekly grading.
 /* ================= basics ================= */
 const GOALS={pr:{l:'Beat 3:42',t:13319,peak:48,short:'PR'},s330:{l:'Sub 3:30',t:12599,peak:52,short:'3:30'},s320:{l:'3:20',t:12000,peak:56,short:'3:20'}};
-const DEF={start:'2027-01-04',race:'2027-11-21',raceName:'Philadelphia Marathon',anchorT:'24:30',anchorDist:5000,anchorD:'2026-12-15',pr:'3:42:00',goal:'s330',peak:'',races:{}};
+const DEF={start:'2027-01-04',race:'2027-11-21',raceName:'Philadelphia Marathon',anchorT:'24:30',anchorDist:5000,anchorD:'2026-12-15',pr:'3:42:00',goal:'s330',peak:'',maxhr:'',races:{}};
 let S={...DEF},LOGS=[],OWN=[],SYNC=[],PLACE0=null,db=null,selW=null,openDay=null,PL=null,editing=null;
 const LS='marathon27v3';
 try{const j=JSON.parse(localStorage.getItem(LS)||localStorage.getItem('marathon27v2')||'null');if(j){S={...DEF,...(j.s||{})};OWN=Array.isArray(j.logs)?j.logs:[];LOGS=OWN}}catch(e){}
@@ -43,6 +43,20 @@ const TGT={tempo:7,intervals:8,mp:6,tt:9,race:9};
 const FRAC={tempo:.88,intervals:.975};
 const RUNK=['easy','long','tempo','intervals','mp','hills','fartlek','tt','race'];
 
+/* ================= effort + heat ================= */
+// Effort comes from what you logged. If it's missing, it's estimated from heart rate as a share of max HR.
+// Max HR: Settings value, else the highest max HR seen across at least 5 synced runs. No max HR, no estimate.
+let HMX=null;
+function hrMax(){const s=+S.maxhr;if(s>=150&&s<=225)return s;const xs=LOGS.map(l=>+l.maxhr).filter(x=>x>=140&&x<=225).sort((a,b)=>b-a);return xs.length>=5?xs[0]:null}
+const HRZ=[[.68,3],[.75,4],[.80,5],[.85,6],[.89,7],[.93,8]];
+function estRpe(l){const mx=HMX||hrMax(),h=+l.hr;if(!mx||!(h>60))return null;const f=h/mx;for(const [t,r] of HRZ)if(f<t)return r;return 9}
+const effort=l=>+l.rpe||estRpe(l)||0;
+const effortTxt=l=>+l.rpe?String(l.rpe):estRpe(l)?'~'+estRpe(l):'';
+// Heat: temperature + dew point (F) rule of thumb. 100 or under costs nothing; 180 costs about 10%.
+const HEAT=[[100,0],[110,.005],[120,.01],[130,.02],[140,.03],[150,.045],[160,.06],[170,.08],[180,.10]];
+function heatAdj(l){const w=l&&l.wx;if(!w)return 0;const s=+w.t+ +w.dp;if(!isFinite(s)||s<=100)return 0;if(s>=180)return .1;for(let i=1;i<HEAT.length;i++){const [a,x]=HEAT[i-1],[b,y]=HEAT[i];if(s<=b)return x+(y-x)*(s-a)/(b-a)}return .1}
+const adjPace=(p,l)=>p/(1+heatAdj(l));
+
 /* ================= races ================= */
 const RACES=[
  {id:'cupid',n:"Cupid's Chase 5K",d:'2027-02-13',mi:3.1,where:'University City',st:'reg',plan:true,mode:'race',note:"You're registered, team Walentines. First real check after the Jan 19 trial."},
@@ -69,16 +83,16 @@ function fitness(){
   const hist=[{date:S.anchorD,V,d:0,why:`Starting point: ${S.anchorT} 5K`}];
   const L=LOGS.filter(l=>l.date>S.anchorD&&RUNK.includes(l.k)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.at||0)-(b.at||0));
   for(const l of L){
-    const prev=V;let why='';const r=+l.rpe||0;
+    const prev=V;let why='';const r=effort(l),ha=heatAdj(l),hs=ha>.004?` (heat-adjusted ${(ha*100).toFixed(1)}%)`:'';
     if((l.k==='tt'||l.k==='race')&&+l.mi>=3&&+l.sec>0){
-      const imp=vdot(+l.mi*MI,+l.sec);
-      if(r>=8){V=imp;why=`${l.k==='race'?'Race':'Time trial'}: ${l.mi} mi in ${ttime(+l.sec)}`}
+      const imp=vdot(+l.mi*MI,+l.sec/(1+ha));
+      if(r>=8){V=imp;why=`${l.k==='race'?'Race':'Time trial'}: ${l.mi} mi in ${ttime(+l.sec)}${hs}`}
       else if(imp>V){V=imp;why=`${l.mi} mi in ${ttime(+l.sec)} without going all out`}
     }else if(TGT[l.k]&&+l.wp>0){
-      const VO=vo2(MI/(+l.wp/60));
+      const VO=vo2(MI/(adjPace(+l.wp,l)/60));
       const fr=l.k==='mp'?vo2(MI/(predict(42195,V)/(42195/MI)/60))/V:FRAC[l.k];
       const imp=VO/fr,t=TGT[l.k],rr=r||t,k={tempo:.35,intervals:.3,mp:.25}[l.k];
-      if(imp>V&&rr<=t){V+=Math.min(.8,k*(imp-V));why=`${LBL[l.k]} at ${pace(+l.wp)} felt ${rr} of 10`}
+      if(imp>V&&rr<=t){V+=Math.min(.8,k*(imp-V));why=`${LBL[l.k]} at ${pace(+l.wp)} felt ${rr} of 10${hs}`}
       else if(rr>=t+2&&imp<=V+.2){V-=.3;why=`${LBL[l.k]} felt ${rr} of 10, harder than it should`}
       else if(imp<V&&rr>=t){V-=Math.min(.6,k*(V-imp));why=`${LBL[l.k]} came in at ${pace(+l.wp)}, slower than target`}
     }
@@ -124,18 +138,18 @@ function lib(P){
   const fuel=mi=>mi>=12?['Gel or chews every 40 to 45 min, water when you pass it. Practice what you will race with.']:[];
   const strides=n=>n?[`Then ${n} strides: 20 sec quick and relaxed, walk back to full recovery. Not sprints.`]:[];
   const L={MP,
-    easy:(mi,st=0,lbl='')=>({k:'easy',mi,pk:'E',t:lbl?`${mi} mi ${lbl}`:`${mi} mi easy${st?` + ${st} strides`:''}`,steps:[`${mi} mi at ${E}/mi. Full sentences the whole way.`,...strides(st),...(lbl==='medium-long'?['Your midweek endurance run. Same easy effort, just longer.']:[])]}),
+    easy:(mi,st=0,lbl='')=>({k:'easy',mi,pk:'E',w:{e:mi,st},t:lbl?`${mi} mi ${lbl}`:`${mi} mi easy${st?` + ${st} strides`:''}`,steps:[`${mi} mi at ${E}/mi. Full sentences the whole way.`,...strides(st),...(lbl==='medium-long'?['Your midweek endurance run. Same easy effort, just longer.']:[])]}),
     long:(mi,fin)=>{const f=fin&&fin[1];const key=f?fin[0]:null;const fp=key==='M'?MP:P.TEN;
-      return{k:'long',mi,pk:f?key:'E',when:'8:00 am',t:f?`${mi} mi long, last ${f} at ${key==='M'?'marathon':'10-mile'} pace`:`${mi} mi long`,
+      return{k:'long',mi,pk:f?key:'E',w:{e:mi-(f||0),f:f?[f,key]:null},when:'8:00 am',t:f?`${mi} mi long, last ${f} at ${key==='M'?'marathon':'10-mile'} pace`:`${mi} mi long`,
       steps:[f?`${mi-f} mi at ${E}/mi.`:`${mi} mi at ${E}/mi. Same feel as an easy run, just longer.`,...(f?[`Last ${f} mi at ${pace(fp)}/mi. Finish strong on tired legs.`]:[]),...fuel(mi),'Treat after. Non-negotiable.']}},
-    tt:()=>({k:'tt',mi:5,pk:'K5',t:'5K time trial',steps:['1.5 mi easy, then 4 strides.',`3.1 mi hard and even. Open around ${pace(P.k5/3.107)}/mi, hold mile 2, empty it in mile 3.`,'1 mi easy cool down.','Log only the 3.1 mi trial with effort 9 if you emptied it. This resets every pace in the plan.']}),
-    hills:()=>({k:'hills',mi:5,pk:null,t:'8 × 45 sec hills',steps:['1.5 mi easy to a steady hill: Lemon Hill or the Art Museum drive.','8 × 45 sec uphill at 8 of 10 effort. Tall posture, quick feet. Jog back down.','1.5 mi easy home.']}),
-    fartlek:()=>({k:'fartlek',mi:5,pk:'I',t:'Fartlek 10 × 1 min',steps:['1.5 mi easy.',`10 × 1 min hard, about ${pace(P.I)}/mi feel, 1 min easy jog between. By feel, not the watch.`,'1 mi easy.']}),
-    cruise:(n,len)=>({k:'tempo',mi:r5(2+n*len+(n-1)*.2),pk:'T',t:`${n} × ${len} mi at tempo`,steps:['1 mi easy + 4 strides.',`${n} × ${len} mi at ${pace(P.T)}/mi with 1 min easy jog between.`,'1 mi easy.','Last rep should match the first. Fading means you started too fast.']}),
-    tempo:len=>({k:'tempo',mi:2+len,pk:'T',t:`${len} mi tempo`,steps:['1 mi easy + 4 strides.',`${len} mi at ${pace(P.T)}/mi. Comfortably hard, 3 or 4 words at a time.`,'1 mi easy.']}),
-    ints:(n,m)=>({k:'intervals',mi:r5(2+n*m/MI+n*.25),pk:'I',t:`${n} × ${m} m`,steps:['1 mi easy + 4 strides.',`${n} × ${m} m at ${pace(P.I)}/mi, about ${ttime(m/MI*P.I)} each. 2 to 3 min easy jog between.`,'1 mi easy.','Run reps by time if GPS jumps around between buildings.']}),
-    mp:len=>({k:'mp',mi:len+2,pk:'M',t:`${len} mi at marathon pace`,steps:['1 mi easy.',`${len} mi at ${pace(MP)}/mi${MP===gM?', goal pace. You earned it.':'. Earned pace, not goal pace: it moves as you get fitter.'}`,...(len>=6?['Practice race-day fuel: one gel in the middle.']:[]),'1 mi easy.']}),
-    ten:len=>({k:'tempo',mi:len+2,pk:'TEN',t:`${len} mi at 10-mile pace`,steps:['1 mi easy + 4 strides.',`${len} mi at ${pace(P.TEN)}/mi, your Broad Street pace.`,'1 mi easy.']}),
+    tt:()=>({k:'tt',mi:5,pk:'K5',w:{wu:1.5,main:[[1,3.1,'mi','K5']],cd:1},t:'5K time trial',steps:['1.5 mi easy, then 4 strides.',`3.1 mi hard and even. Open around ${pace(P.k5/3.107)}/mi, hold mile 2, empty it in mile 3.`,'1 mi easy cool down.','Log only the 3.1 mi trial with effort 9 if you emptied it. This resets every pace in the plan.']}),
+    hills:()=>({k:'hills',mi:5,pk:null,w:{wu:1.5,hills:8,cd:1.5},t:'8 × 45 sec hills',steps:['1.5 mi easy to a steady hill: Lemon Hill or the Art Museum drive.','8 × 45 sec uphill at 8 of 10 effort. Tall posture, quick feet. Jog back down.','1.5 mi easy home.']}),
+    fartlek:()=>({k:'fartlek',mi:5,pk:'I',w:{wu:1.5,main:[[10,1,'min','I']],rec:'1m',cd:1},t:'Fartlek 10 × 1 min',steps:['1.5 mi easy.',`10 × 1 min hard, about ${pace(P.I)}/mi feel, 1 min easy jog between. By feel, not the watch.`,'1 mi easy.']}),
+    cruise:(n,len)=>({k:'tempo',mi:r5(2+n*len+(n-1)*.2),pk:'T',w:{wu:1,main:[[n,len,'mi','T']],rec:'1m',cd:1},t:`${n} × ${len} mi at tempo`,steps:['1 mi easy + 4 strides.',`${n} × ${len} mi at ${pace(P.T)}/mi with 1 min easy jog between.`,'1 mi easy.','Last rep should match the first. Fading means you started too fast.']}),
+    tempo:len=>({k:'tempo',mi:2+len,pk:'T',w:{wu:1,main:[[1,len,'mi','T']],cd:1},t:`${len} mi tempo`,steps:['1 mi easy + 4 strides.',`${len} mi at ${pace(P.T)}/mi. Comfortably hard, 3 or 4 words at a time.`,'1 mi easy.']}),
+    ints:(n,m)=>({k:'intervals',mi:r5(2+n*m/MI+n*.25),pk:'I',w:{wu:1,main:[[n,m/1000,'km','I']],rec:'2m',cd:1},t:`${n} × ${m} m`,steps:['1 mi easy + 4 strides.',`${n} × ${m} m at ${pace(P.I)}/mi, about ${ttime(m/MI*P.I)} each. 2 to 3 min easy jog between.`,'1 mi easy.','Run reps by time if GPS jumps around between buildings.']}),
+    mp:len=>({k:'mp',mi:len+2,pk:'M',w:{wu:1,main:[[1,len,'mi','M']],cd:1},t:`${len} mi at marathon pace`,steps:['1 mi easy.',`${len} mi at ${pace(MP)}/mi${MP===gM?', goal pace. You earned it.':'. Earned pace, not goal pace: it moves as you get fitter.'}`,...(len>=6?['Practice race-day fuel: one gel in the middle.']:[]),'1 mi easy.']}),
+    ten:len=>({k:'tempo',mi:len+2,pk:'TEN',w:{wu:1,main:[[1,len,'mi','TEN']],cd:1},t:`${len} mi at 10-mile pace`,steps:['1 mi easy + 4 strides.',`${len} mi at ${pace(P.TEN)}/mi, your Broad Street pace.`,'1 mi easy.']}),
     race:(r)=>{const dist=r.mi,gt=predict(dist*MI,vReq(pd(r.d))),now=predict(dist*MI,P.V);const short=dist<=6.3;
       const wk=r.mode==='workout';
       const steps=wk?(dist>12?[`Run it as a long run, not a race. First ${r5(dist-3)} mi at ${E}/mi.`,`Last 3 mi at ${pace(P.T)}/mi. Bank the medal, skip the all-out.`,...fuel(dist)]:[`Marathon-pace workout: ${pace(MP)}/mi for the middle ${r5(dist-2)} mi.`,'Easy first and last mile. Do not race it.']):
@@ -229,12 +243,13 @@ function grade(planned,wl,logged){
   if(!wl.length)return{s:'none',why:['Nothing logged, so it wasn\'t graded.']};
   const c=planned?logged/planned:1,why=[`${logged.toFixed(1)} of ${planned} planned miles (${Math.round(c*100)}%)`];
   const pain=wl.some(l=>l.pain);
-  const er=wl.filter(l=>(l.k==='easy'||l.k==='long')&&+l.rpe),ea=er.length?er.reduce((a,l)=>a+ +l.rpe,0)/er.length:0;
+  const er=wl.filter(l=>(l.k==='easy'||l.k==='long')&&effort(l)),ea=er.length?er.reduce((a,l)=>a+effort(l),0)/er.length:0;
   const rough=wl.filter(l=>l.feel==='rough').length;
-  if(pain)why.push('Pain flagged');if(ea>5)why.push(`Easy runs averaged ${ea.toFixed(1)} of 10 effort`);if(rough>=2)why.push(`${rough} rough days`);
+  if(pain)why.push('Pain flagged');if(ea>5)why.push(`Easy runs averaged ${ea.toFixed(1)} of 10 effort${er.some(l=>!+l.rpe)?' (some estimated from heart rate)':''}`);if(rough>=2)why.push(`${rough} rough days`);
   return{s:pain||c<.7?'red':c<.9||ea>5||rough>=2?'yellow':'green',why,c};
 }
 function build(){
+  HMX=hrMax();
   const F=fitness(),P=paces(F.V),L=lib(P),sk=skeleton();
   const runs=LOGS.filter(l=>RUNK.includes(l.k));
   const painRecent=runs.some(l=>{const g=dayDiff(pd(l.date),TODAY);return l.pain&&g>=0&&g<=7});
@@ -258,3 +273,24 @@ function build(){
   return{F,P,L,weeks,painRecent};
 }
 
+
+/* ================= race odds ================= */
+// A model, not a promise. Race-day fitness = fitness now + the rest of your goal path's gain, scaled by how much
+// of the plan you've actually run (last 6 graded weeks; 85% assumed until there are graded weeks).
+// Spread widens with time to race and with fewer real tests (time trials, races).
+const normCdf=x=>{const t=1/(1+.2316419*Math.abs(x)),d=.3989423*Math.exp(-x*x/2),p=d*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return x>0?1-p:p};
+function odds(pl){
+  pl=pl||PL;const T=dayDiff(TODAY,pd(S.race));if(T<0||!pl)return null;
+  const graded=pl.weeks.filter(w=>w.g&&w.g.s!=='none'&&w.planned>0).slice(-6);
+  const comp=graded.length?Math.max(.4,Math.min(1.05,graded.reduce((a,w)=>a+w.logged,0)/graded.reduce((a,w)=>a+w.planned,0))):.85;
+  const from=TODAY<pd(S.anchorD)?pd(S.anchorD):TODAY;
+  const gain=Math.max(0,vReq(pd(S.race))-vReq(from));
+  const tests=LOGS.filter(l=>(l.k==='tt'||l.k==='race')&&l.date>S.anchorD&&effort(l)>=8).length;
+  const span=Math.max(1,dayDiff(pd(S.anchorD),pd(S.race)));
+  const sd=Math.sqrt(.8**2+(2.2*Math.sqrt(T/span))**2+(tests<2?1:0)**2+(tests<1?.8:0)**2);
+  const mu=pl.F.V+gain*comp;
+  const p=t=>1-normCdf((vdot(42195,t)-mu)/sd);
+  return{mu,sd,comp,graded:graded.length,tests,T,gain,
+    goals:Object.entries(GOALS).map(([k,g])=>({k,l:g.l,t:g.t,p:p(g.t)})),
+    median:predict(42195,mu),lo:predict(42195,mu+1.2816*sd),hi:predict(42195,mu-1.2816*sd)};
+}
