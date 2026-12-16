@@ -1,0 +1,25 @@
+name: Sync runs
+on:
+  schedule:
+    - cron: '17 11 * * *'   # every day, about 6:17 am Philly time
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node scripts/sync.mjs
+        env:
+          INTERVALS_API_KEY: ${{ secrets.INTERVALS_API_KEY }}
+          INTERVALS_ATHLETE_ID: ${{ secrets.INTERVALS_ATHLETE_ID }}
+      - name: Commit if changed
+        run: |
+          if [ -n "$(git status --porcelain data)" ]; then
+            git config user.name "run-sync-bot"
+            git config user.email "run-sync-bot@users.noreply.github.com"
+            git add data && git commit -m "Sync runs $(date -u +%F)" && git push
+          fi
