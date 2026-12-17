@@ -1,0 +1,74 @@
+{
+ "generated": "2026-12-17T03:16:33.019Z",
+ "timezone": "America/New_York",
+ "vdot": 39.24,
+ "paces": {
+  "easy": "10:59 to 9:59",
+  "marathon": "8:54",
+  "tempo": "8:19",
+  "intervals": "7:40"
+ },
+ "predicted": {
+  "k5": "24:30",
+  "half": "1:52:44",
+  "marathon": "3:53:18"
+ },
+ "goal": "Sub 3:30",
+ "odds": {
+  "goals": [
+   {
+    "goal": "Beat 3:42",
+    "pct": 78
+   },
+   {
+    "goal": "Sub 3:30",
+    "pct": 38
+   },
+   {
+    "goal": "3:20",
+    "pct": 9
+   }
+  ],
+  "median": "3:33:20",
+  "range": [
+   "3:20:21",
+   "3:48:13"
+  ],
+  "plan_done_pct": 85,
+  "tests": 0
+ },
+ "days": [
+  {
+   "date": "2026-12-16",
+   "sessions": []
+  },
+  {
+   "date": "2026-12-17",
+   "sessions": []
+  },
+  {
+   "date": "2026-12-18",
+   "sessions": []
+  },
+  {
+   "date": "2026-12-19",
+   "sessions": []
+  },
+  {
+   "date": "2026-12-20",
+   "sessions": []
+  },
+  {
+   "date": "2026-12-21",
+   "sessions": []
+  },
+  {
+   "date": "2026-12-22",
+   "sessions": []
+  },
+  {
+   "date": "2026-12-23",
+   "sessions": []
+  }
+ ]
+}
