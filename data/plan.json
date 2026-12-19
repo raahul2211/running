@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-18T16:47:36.626Z",
+ "generated": "2026-12-19T15:55:05.705Z",
  "timezone": "America/New_York",
  "vdot": 39.24,
  "paces": {
@@ -18,7 +18,7 @@
   "goals": [
    {
     "goal": "Beat 3:42",
-    "pct": 77
+    "pct": 76
    },
    {
     "goal": "Sub 3:30",
@@ -29,19 +29,15 @@
     "pct": 9
    }
   ],
-  "median": "3:33:41",
+  "median": "3:33:51",
   "range": [
-   "3:20:41",
-   "3:48:35"
+   "3:20:51",
+   "3:48:45"
   ],
   "plan_done_pct": 85,
   "tests": 0
  },
  "days": [
-  {
-   "date": "2026-12-18",
-   "sessions": []
-  },
   {
    "date": "2026-12-19",
    "sessions": []
@@ -68,6 +64,10 @@
   },
   {
    "date": "2026-12-25",
+   "sessions": []
+  },
+  {
+   "date": "2026-12-26",
    "sessions": []
   }
  ]
