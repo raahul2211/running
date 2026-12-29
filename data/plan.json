@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-28T21:31:18.106Z",
+ "generated": "2026-12-29T18:50:50.918Z",
  "timezone": "America/New_York",
  "vdot": 39.24,
  "paces": {
@@ -22,26 +22,22 @@
    },
    {
     "goal": "Sub 3:30",
-    "pct": 31
+    "pct": 30
    },
    {
     "goal": "3:20",
     "pct": 6
    }
   ],
-  "median": "3:35:20",
+  "median": "3:35:29",
   "range": [
-   "3:22:15",
-   "3:50:18"
+   "3:22:24",
+   "3:50:28"
   ],
   "plan_done_pct": 85,
   "tests": 0
  },
  "days": [
-  {
-   "date": "2026-12-28",
-   "sessions": []
-  },
   {
    "date": "2026-12-29",
    "sessions": []
@@ -80,6 +76,32 @@
      "steps": [
       "3 mi at 9:59 to 10:59/mi. Full sentences the whole way."
      ]
+    }
+   ]
+  },
+  {
+   "date": "2027-01-05",
+   "week": 1,
+   "phase": "return",
+   "sessions": [
+    {
+     "k": "easy",
+     "t": "3 mi easy + 6 strides",
+     "mi": 3,
+     "when": null,
+     "target": "10:59 to 9:59/mi",
+     "steps": [
+      "3 mi at 9:59 to 10:59/mi. Full sentences the whole way.",
+      "Then 6 strides: 20 sec quick and relaxed, walk back to full recovery. Not sprints."
+     ]
+    },
+    {
+     "k": "strength",
+     "t": "Strength A: legs",
+     "mi": null,
+     "when": "6:00 pm",
+     "target": null,
+     "steps": []
     }
    ]
   }
