@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-30T18:28:53.841Z",
+ "generated": "2026-12-31T18:47:15.845Z",
  "timezone": "America/New_York",
  "vdot": 39.24,
  "paces": {
@@ -22,26 +22,22 @@
    },
    {
     "goal": "Sub 3:30",
-    "pct": 30
+    "pct": 29
    },
    {
     "goal": "3:20",
     "pct": 6
    }
   ],
-  "median": "3:35:39",
+  "median": "3:35:48",
   "range": [
-   "3:22:33",
-   "3:50:38"
+   "3:22:42",
+   "3:50:48"
   ],
   "plan_done_pct": 85,
   "tests": 0
  },
  "days": [
-  {
-   "date": "2026-12-30",
-   "sessions": []
-  },
   {
    "date": "2026-12-31",
    "sessions": []
@@ -115,6 +111,21 @@
      "steps": [
       "3 mi at 9:59 to 10:59/mi. Full sentences the whole way."
      ]
+    }
+   ]
+  },
+  {
+   "date": "2027-01-07",
+   "week": 1,
+   "phase": "return",
+   "sessions": [
+    {
+     "k": "strength",
+     "t": "Strength B: upper and core",
+     "mi": null,
+     "when": "6:00 pm",
+     "target": null,
+     "steps": []
     }
    ]
   }
