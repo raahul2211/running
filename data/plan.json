@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-31T18:47:15.845Z",
+ "generated": "2027-01-01T18:52:26.358Z",
  "timezone": "America/New_York",
  "vdot": 39.24,
  "paces": {
@@ -18,7 +18,7 @@
   "goals": [
    {
     "goal": "Beat 3:42",
-    "pct": 71
+    "pct": 70
    },
    {
     "goal": "Sub 3:30",
@@ -29,19 +29,15 @@
     "pct": 6
    }
   ],
-  "median": "3:35:48",
+  "median": "3:35:57",
   "range": [
-   "3:22:42",
-   "3:50:48"
+   "3:22:51",
+   "3:50:57"
   ],
   "plan_done_pct": 85,
   "tests": 0
  },
  "days": [
-  {
-   "date": "2026-12-31",
-   "sessions": []
-  },
   {
    "date": "2027-01-01",
    "sessions": []
@@ -126,6 +122,23 @@
      "when": "6:00 pm",
      "target": null,
      "steps": []
+    }
+   ]
+  },
+  {
+   "date": "2027-01-08",
+   "week": 1,
+   "phase": "return",
+   "sessions": [
+    {
+     "k": "cross",
+     "t": "Optional: 25 min bike or StairMaster",
+     "mi": null,
+     "when": null,
+     "target": null,
+     "steps": [
+      "Easy, 3 of 10. Skip it if anything aches. It never makes up for a missed run."
+     ]
     }
    ]
   }
