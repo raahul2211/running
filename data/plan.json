@@ -1,5 +1,5 @@
 {
- "generated": "2027-01-01T18:52:26.358Z",
+ "generated": "2027-01-02T17:25:38.703Z",
  "timezone": "America/New_York",
  "vdot": 39.24,
  "paces": {
@@ -22,26 +22,22 @@
    },
    {
     "goal": "Sub 3:30",
-    "pct": 29
+    "pct": 28
    },
    {
     "goal": "3:20",
-    "pct": 6
+    "pct": 5
    }
   ],
-  "median": "3:35:57",
+  "median": "3:36:06",
   "range": [
-   "3:22:51",
-   "3:50:57"
+   "3:22:59",
+   "3:51:07"
   ],
   "plan_done_pct": 85,
   "tests": 0
  },
  "days": [
-  {
-   "date": "2027-01-01",
-   "sessions": []
-  },
   {
    "date": "2027-01-02",
    "sessions": []
@@ -138,6 +134,24 @@
      "target": null,
      "steps": [
       "Easy, 3 of 10. Skip it if anything aches. It never makes up for a missed run."
+     ]
+    }
+   ]
+  },
+  {
+   "date": "2027-01-09",
+   "week": 1,
+   "phase": "return",
+   "sessions": [
+    {
+     "k": "long",
+     "t": "5 mi long",
+     "mi": 5,
+     "when": "8:00 am",
+     "target": "10:59 to 9:59/mi",
+     "steps": [
+      "5 mi at 9:59 to 10:59/mi. Same feel as an easy run, just longer.",
+      "Treat after. Non-negotiable."
      ]
     }
    ]
